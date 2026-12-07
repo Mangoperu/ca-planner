@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#e4002b">
+<title>Revision Progress Tracker</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+</head>
+<body>
+<header class="band top"><div class="wrap hd">
+  <div class="big wide" id="bigPct">–<small id="bigSub">revised so far</small></div>
+  <div>
+    <h1 class="wide" id="title">Revision progress</h1>
+    <p class="sub" id="lead">Read-only view of a planner that has been shared with you.</p>
+    <div class="papers" id="papers"></div>
+  </div>
+</div></header>
+
+<main>
+<section class="band" id="gate" hidden><div class="wrap narrow">
+  <h2 class="wide">Sign in to see her progress</h2>
+  <div id="authBox" style="margin-top:16px"></div>
+</div></section>
+
+<section class="band" id="none" hidden><div class="wrap narrow">
+  <h2 class="wide">Nothing shared with you yet</h2>
+  <p class="sub" id="noneText"></p>
+  <div class="row2"><button class="btn" id="recheck">Check again</button><button class="btn" data-signout>Sign out</button></div>
+</div></section>
+
+<section id="dash" hidden>
+  <div class="band"><div class="wrap">
+    <div class="toolbar">
+      <div class="field" id="pickWrap" hidden><label for="pick">Planner</label><select id="pick"></select></div>
+      <p class="msg" id="live" role="status"></p>
+      <button class="btn" data-signout>Sign out</button>
+    </div>
+    <div class="pace" id="pace" role="status"></div>
+    <div class="kpis" id="kpis"></div>
+  </div></div>
+
+  <div class="band split"><div class="wrap cols">
+    <section>
+      <h2 class="wide">Today</h2>
+      <p class="sub" id="todayLabel"></p>
+      <ol class="list" id="todayList"></ol>
+    </section>
+    <section>
+      <h2 class="wide">Last 14 days</h2>
+      <p class="sub">Hours of revision she ticked off each day.</p>
+      <div class="hist" id="hist"></div>
+    </section>
+  </div></div>
+
+  <div class="band"><div class="wrap cols">
+    <section>
+      <h2 class="wide">Needs attention</h2>
+      <p class="sub">Chapters she marked weak, and high-weight chapters not revised even once.</p>
+      <ol class="list" id="attn"></ol>
+    </section>
+    <section>
+      <h2 class="wide">Mock scores</h2>
+      <p class="sub">Pass: 40 in every paper and 200 in total.</p>
+      <div class="scroll"><table class="tbl" id="mtbl"></table></div>
+    </section>
+  </div></div>
+</section>
+</main>
+
+<footer class="band"><div class="wrap">You can see this because she shared her planner with your email. You can't change anything here.</div></footer>
+<script type="module" src="/src/progress-main.js"></script>
+</body>
+</html>
