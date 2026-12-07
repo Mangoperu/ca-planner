@@ -4,7 +4,7 @@ Two pages, one static site:
 
 | Page | Who | What |
 |---|---|---|
-| `/` | Her | Daily revision plan from 10 Dec, chapter checklist (R1/R2 + confidence, skip), day-by-day forecast, mock scores |
+| `/` | Her | Her own study calendar from 10 Dec (tick tasks, edit the calendar in the app), chapter checklist (R1/R2 + confidence, skip), day-by-day forecast, mock scores |
 | `/progress.html` | You | Read-only live view of her progress: % revised per paper, pace, today's plan vs done, last 14 days, weak chapters, mock scores |
 
 Progress is saved in the browser instantly and synced to a free **Supabase** database when she's signed in. She chooses who can see it by adding their email in **Setup → Sync and sharing**. Without Supabase settings the planner still works, saving on the device only.
@@ -65,6 +65,8 @@ These rules are tested in an in-memory Postgres; see the summary at the end of t
 ```
 index.html, progress.html     the two pages
 src/data/syllabus.js          exam dates, start day, revisions, chapters, skips  ← edit dates here
+src/data/calendar.js          her starting calendar (from her spreadsheet); she edits it in the app
+src/lib/calendar.js           her calendar: tasks per day, ticks, editing, left-over tasks
 src/lib/planner.js            the planning brain (pure functions, no DOM)
 src/lib/dates.js              local-date helpers
 src/lib/store.js              localStorage + Supabase sync, sharing
@@ -76,6 +78,12 @@ src/styles/                   base, planner and progress CSS
 supabase/schema.sql           tables + row level security
 tests/                        vitest: planner logic and sync
 ```
+
+## Her calendar
+
+The Today and Calendar tabs follow her own calendar (`src/data/calendar.js`, copied from her spreadsheet). She can change, remove or add tasks for any day under **Calendar → Edit calendar** (or **Edit today’s plan** on Today); her edits are saved in her planner (`plan` in the state) and sync like everything else. Tasks for skipped chapters stay hidden. Anything not ticked by the end of its day shows under **Left from earlier days**.
+
+The automatic planner below is no longer shown in the app, but `src/lib/planner.js` still holds it.
 
 ## How the plan is built
 

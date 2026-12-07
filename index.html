@@ -23,7 +23,7 @@
 <nav aria-label="Planner sections"><div class="tabs" role="tablist">
   <button class="tab" role="tab" data-v="today" aria-selected="true"><span>Today</span></button>
   <button class="tab" role="tab" data-v="chapters" aria-selected="false"><span>Chapters</span></button>
-  <button class="tab" role="tab" data-v="cal" aria-selected="false"><span>Day by day</span></button>
+  <button class="tab" role="tab" data-v="cal" aria-selected="false"><span>Calendar</span></button>
   <button class="tab" role="tab" data-v="mocks" aria-selected="false"><span>Mock scores</span></button>
   <button class="tab" role="tab" data-v="setup" aria-selected="false"><span>Setup</span></button>
 </div></nav>
@@ -36,6 +36,11 @@
   </div>
   <div class="pace" id="pace" role="status"></div>
   <ol class="tasks" id="tasks"></ol>
+  <p class="editlink"><button class="linkbtn" id="editToday">Edit today’s plan</button></p>
+  <div id="lateWrap" hidden>
+    <h3 class="lateh">Left from earlier days</h3>
+    <ol class="tasks" id="late"></ol>
+  </div>
   <div class="stats" id="stats"></div>
 </div></section>
 
@@ -48,8 +53,10 @@
 </div></section>
 
 <section class="band view" id="v-cal" hidden><div class="wrap">
-  <h2 class="wide">Day by day, 10 December to 9 January</h2>
-  <p class="sub">If you finish each day's plan.</p>
+  <div class="tools">
+    <div><h2 class="wide">Your calendar</h2><p class="sub" id="calSub">From 10 December to the last paper on 9 January.</p></div>
+    <button class="btn" id="calEdit" aria-pressed="false">Edit calendar</button>
+  </div>
   <ol class="days" id="days"></ol>
 </div></section>
 
@@ -81,10 +88,6 @@
         <div class="row2"><button class="btn" id="signOut">Sign out</button></div>
       </div>
     </section>
-
-    <div class="field"><label for="hrs">Study hours per day</label>
-      <select id="hrs"></select>
-</div>
     <div class="field"><label for="nm">Your name (optional)</label><input id="nm" maxlength="40" autocomplete="off"></div>
     <details class="more"><summary>Backup and reset</summary><div class="set">
     <div class="field"><label for="bk">Backup code</label>

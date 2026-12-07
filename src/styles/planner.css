@@ -24,6 +24,9 @@ nav { background: color-mix(in srgb, var(--bg) 94%, transparent); -webkit-backdr
 .tn { font-weight: 650; }
 .task.done .tn { color: var(--mut); font-weight: 500; text-decoration: line-through; text-decoration-color: light-dark(#a9bcb1, #4a6255); }
 .task .tm { display: block; font-size: 13px; color: var(--mut); margin-top: 1px; }
+.lateh { margin: 28px 0 12px; color: var(--red); }
+#late .tm { color: var(--red); }
+.day .chip.done { color: var(--green); font-weight: 600; }
 .tasks .empty { padding: 28px 12px; color: var(--mut); text-align: center; }
 
 /* Chapters */
@@ -76,6 +79,29 @@ nav { background: color-mix(in srgb, var(--bg) 94%, transparent); -webkit-backdr
 .day.now + .day { border-top-color: transparent; }
 .day.now .dt { background: var(--surface); }
 @media (max-width: 520px) { .day { grid-template-columns: 4.2em minmax(0, 1fr); gap: 12px; } .day .hrs { grid-column: 2; } }
+
+/* Editing her calendar */
+.editlink { margin: 10px 0 0; text-align: right; }
+.linkbtn { border: 0; background: none; padding: 4px 0; color: var(--green); font-weight: 650; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--mint2); }
+.linkbtn:hover { text-decoration-color: currentColor; }
+.day.editing .hrs { display: none; }
+.day.editing { grid-template-columns: 4.6em minmax(0, 1fr); }
+.edrow, .edadd { display: grid; grid-template-columns: 8.5em minmax(0, 1fr) auto; gap: 6px; align-items: center; margin-top: 6px; }
+.edrow:first-child { margin-top: 0; }
+.edrow select, .edrow input, .edadd select, .edadd input {
+  min-height: 38px; font-size: 15px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); width: 100%;
+}
+.edrow select:focus, .edrow input:focus, .edadd select:focus, .edadd input:focus { border-color: var(--green); outline: none; box-shadow: 0 0 0 3px var(--mint2); }
+.edadd { padding-top: 8px; margin-top: 8px; border-top: 1px dashed var(--line); }
+.edadd input::placeholder { color: var(--mut); }
+.edadd .btn { min-height: 38px; }
+.day.editing .lb { margin-bottom: 6px; }
+@media (max-width: 560px) {
+  .day.editing { grid-template-columns: minmax(0, 1fr); }
+  .day.editing .dt { justify-self: start; padding: 6px 12px; }
+  .edrow, .edadd { grid-template-columns: minmax(0, 1fr) auto; }
+  .edrow input, .edadd input { grid-column: 1 / -1; grid-row: 2; }
+}
 
 /* Setup */
 .set { display: grid; gap: 22px; max-width: 600px; margin-top: 16px; }

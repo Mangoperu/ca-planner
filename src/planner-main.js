@@ -1,11 +1,12 @@
 import './styles/base.css';
 import './styles/planner.css';
-import { EXAMS, MOCK_ROWS, PASS_EACH } from './data/syllabus.js';
-import { today, daysBetween, fmtDay, fmtHours, parseDay } from './lib/dates.js';
+import { EXAMS, MOCK_ROWS, PASS_EACH, START_DAY, LAST_DAY } from './data/syllabus.js';
+import { today, daysBetween, fmtDay, parseDay, addDays } from './lib/dates.js';
+import { freshState, stepsDone, dayInfo, paperPercent, mockResult, REVISIONS } from './lib/planner.js';
 import {
-  STEP_NAMES, freshState, stepsDone, budgetFor, dayInfo, hoursOn, todayItems,
-  simulate, paceVerdict, paperPercent, streak, mockResult, tick, untick, active, REVISIONS,
-} from './lib/planner.js';
+  tasksOn, leftOver, paperProgress, tickTask, untickTask, calStreak, calendarVerdict, allTasks,
+  addTask, updateTask, removeTask,
+} from './lib/calendar.js';
 import { createStore } from './lib/store.js';
 import { renderAuthForm } from './lib/auth-ui.js';
 import { supabase } from './lib/supabase.js';
@@ -41,34 +42,39 @@ function renderHead() {
   $('#hsub').textContent = `${S().name ? `For ${S().name} · ` : ''}CA Foundation, January 2027`;
   $('#papers').innerHTML = EXAMS.map((e) => {
     const n = daysBetween(t, e.date);
-    const p = paperPercent(S(), e.p);
-    return `<div class="pp${n < 0 ? ' past' : ''}"><b>P${e.p}</b><div><span class="nm">${e.name}</span><div class="bar" role="img" aria-label="${p}% revised"><i style="width:${p}%"></i></div></div><div class="d"><b>${p}%</b> revised<br>${fmtDay(e.date)}${n >= 0 ? ` · ${n}d` : ''}</div></div>`;
+    const p = paperProgress(S(), e.p).pct;
+    return `<div class="pp${n < 0 ? ' past' : ''}"><b>P${e.p}</b><div><span class="nm">${e.name}</span><div class="bar" role="img" aria-label="${p}% of your calendar done"><i style="width:${p}%"></i></div></div><div class="d"><b>${p}%</b> done<br>${fmtDay(e.date)}${n >= 0 ? ` · ${n}d` : ''}</div></div>`;
   }).join('');
+}
+
+const PAPER = Object.fromEntries(EXAMS.map((e) => [e.p, e.name]));
+
+function taskRow(x, from) {
+  return `<li class="task${x.done ? ' done' : ''}">
+    <button class="tick" data-a="${x.done ? 'cuntick' : 'ctick'}" data-id="${esc(x.id)}" aria-label="${x.done ? 'Undo' : 'Mark done'}: ${esc(PAPER[x.p])}, ${esc(x.label)}">${x.done ? '✓' : ''}</button>
+    <div><span class="tn">${esc(x.label)}</span><span class="tm">${esc(PAPER[x.p])}${from ? ` · from ${fmtDay(x.d)}` : ''}</span></div>
+    <span class="hrs">P${x.p}</span></li>`;
 }
 
 function renderToday() {
   const t = today();
   const info = dayInfo(t);
-  const b = budgetFor(S(), t);
-  const done = hoursOn(S(), t);
+  const items = tasksOn(S(), t);
+  const late = leftOver(S(), t);
   $('#tdTitle').textContent = `Today, ${fmtDay(t)}`;
-  $('#tdSub').textContent = info.label;
-  $('#budget').innerHTML = b > 0 ? `<b>${fmtHours(done)} / ${fmtHours(b)} h</b><span>studied / planned</span>` : '';
-  const v = paceVerdict(S(), t);
+  $('#tdSub').textContent = info.type === 'study' ? 'Your calendar for today' : info.label;
+  const doneToday = items.filter((x) => x.done).length;
+  $('#budget').innerHTML = items.length ? `<b>${doneToday} / ${items.length}</b><span>tasks done today</span>` : '';
+  const v = calendarVerdict(S(), t);
   const pace = $('#pace');
-  pace.className = `pace${v.level === 'behind' || v.level === 'close' ? ' warn' : ''}`;
+  pace.className = `pace${v.level === 'behind' ? ' warn' : ''}`;
   pace.innerHTML = `<b>${esc(v.title)}</b> ${esc(v.text)}`;
-  const items = todayItems(S(), t);
-  $('#tasks').innerHTML = items.length
-    ? items.map((x) => `<li class="task${x.done ? ' done' : ''}">
-        <button class="tick" data-a="${x.done ? 'untick' : 'tick'}" data-id="${esc(x.c.id)}" data-k="${x.k}" aria-label="${x.done ? 'Undo' : 'Mark done'}: ${esc(x.c.n)}, ${STEP_NAMES[x.k]}">${x.done ? '✓' : ''}</button>
-        <div><span class="tn">${esc(x.c.n)}</span><span class="tm">Paper ${x.c.p} · ${STEP_NAMES[x.k]}</span>${x.why.some(([, hot]) => hot) ? `<div class="chips">${x.why.filter(([, hot]) => hot).map(([w]) => `<span class="chip hot">${esc(w)}</span>`).join('')}</div>` : ''}</div>
-        <span class="hrs">≈${fmtHours(x.h)} h</span></li>`).join('')
-    : `<li class="empty">${b > 0 ? 'Nothing due today. Every chapter is done or resting before its next revision. Solve a past paper instead.' : info.type === 'before' ? 'Nothing to do yet. Get your notes and ICAI modules ready.' : 'No revision planned today.'}</li>`;
-  const inPlan = active(S().ch);
-  const total = inPlan.length * REVISIONS;
-  const doneSteps = inPlan.reduce((a, c) => a + stepsDone(c), 0);
-  $('#stats').innerHTML = `<span><b>${doneSteps}</b>of ${total} revisions done</span><span><b>${inPlan.filter((c) => c.r[0]).length}</b>of ${inPlan.length} chapters revised once</span><span><b>${streak(S(), t)}</b>day streak</span>`;
+  const empty = info.type === 'before' ? 'Nothing to do yet. Get your notes and ICAI modules ready.' : info.type === 'exam' ? 'All the best. You’ve prepared for this.' : 'Nothing in your calendar for today.';
+  $('#tasks').innerHTML = items.length ? items.map((x) => taskRow(x)).join('') : `<li class="empty">${empty}</li>`;
+  $('#lateWrap').hidden = !late.length;
+  $('#late').innerHTML = late.map((x) => taskRow(x, true)).join('');
+  const all = allTasks(S());
+  $('#stats').innerHTML = `<span><b>${all.filter((x) => x.done).length}</b>of ${all.length} calendar tasks done</span><span><b>${late.length}</b>left from earlier days</span><span><b>${calStreak(S(), t)}</b>day streak</span>`;
 }
 
 let editing = false;
@@ -92,16 +98,45 @@ function renderChapters() {
   }).join('');
 }
 
+let calEditing = false;
+const SHORT = { 1: 'Accounts', 2: 'Law', 3: 'Maths', 4: 'Eco' };
+const subjectSelect = (p, attrs) =>
+  `<select ${attrs}>${EXAMS.map((e) => `<option value="${e.p}"${e.p === p ? ' selected' : ''}>${SHORT[e.p]}</option>`).join('')}</select>`;
+
 function renderCalendar() {
   const t = today();
-  const days = simulate(S(), t).days.filter((x) => x.info.type !== 'before');
-  $('#days').innerHTML = days.map((x) => {
-    const h = x.plan.reduce((a, p) => a + p.h, 0);
-    const d = parseDay(x.d);
-    const chips = x.plan.map((p) => `<span class="chip">P${p.p} · ${esc(p.n.length > 38 ? `${p.n.slice(0, 36)}…` : p.n)} · ${p.k < 3 ? `R${p.k + 1}` : 'skim'}</span>`).join('');
-    return `<li class="day ${x.info.type}${x.d === t ? ' now' : ''}"><div class="dt">${d.getDate()} ${d.toLocaleDateString('en-IN', { month: 'short' })}<small>${d.toLocaleDateString('en-IN', { weekday: 'long' })}${x.d === t ? ' · today' : ''}</small></div>
-      <div><div class="lb">${esc(x.info.label)}</div>${chips ? `<div class="chips">${chips}</div>` : ''}</div><span class="hrs">${h ? `≈${fmtHours(h)} h` : ''}</span></li>`;
+  const days = [];
+  for (let d = START_DAY; d <= LAST_DAY; d = addDays(d, 1)) days.push(d);
+  $('#calSub').textContent = calEditing
+    ? 'Change, remove or add tasks for any day. Changes save as you type.'
+    : 'From 10 December to the last paper on 9 January.';
+  $('#days').innerHTML = days.map((d) => {
+    const info = dayInfo(d);
+    const items = tasksOn(S(), d);
+    const pd = parseDay(d);
+    const dt = `<div class="dt">${pd.getDate()} ${pd.toLocaleDateString('en-IN', { month: 'short' })}<small>${pd.toLocaleDateString('en-IN', { weekday: 'long' })}${d === t ? ' · today' : ''}</small></div>`;
+    if (calEditing) {
+      const rows = items.map((x) => `<div class="edrow" data-d="${d}" data-id="${esc(x.id)}">
+          ${subjectSelect(x.p, `data-f="p" aria-label="Subject"`)}
+          <input data-f="label" value="${esc(x.label)}" maxlength="80" aria-label="Task">
+          <button class="del" data-a="tdel" aria-label="Remove ${esc(x.label)}">Remove</button></div>`).join('');
+      const add = `<form class="edadd" data-d="${d}">${subjectSelect(1, 'name="p" aria-label="Subject"')}<input name="label" maxlength="80" placeholder="Add a task" aria-label="New task for ${fmtDay(d)}"><button class="btn">Add</button></form>`;
+      const note = info.type === 'study' ? '' : `<div class="lb">${esc(info.label)}</div>`;
+      return `<li class="day editing ${info.type}${d === t ? ' now' : ''}" id="day-${d}">${dt}<div>${note}${rows}${add}</div></li>`;
+    }
+    const label = info.type === 'study' ? (items.length ? '' : 'Nothing planned') : info.label;
+    const list = items.map((x) => `<span class="chip${x.done ? ' done' : ''}">${x.done ? '✓ ' : ''}P${x.p} · ${esc(x.label)}</span>`).join('');
+    const done = items.filter((x) => x.done).length;
+    return `<li class="day ${info.type}${d === t ? ' now' : ''}" id="day-${d}">${dt}
+      <div>${label ? `<div class="lb">${esc(label)}</div>` : ''}${list ? `<div class="chips">${list}</div>` : ''}</div><span class="hrs">${items.length ? `${done}/${items.length}` : ''}</span></li>`;
   }).join('');
+}
+
+function setCalEditing(on) {
+  calEditing = on;
+  $('#calEdit').setAttribute('aria-pressed', String(on));
+  $('#calEdit').textContent = on ? 'Done editing' : 'Edit calendar';
+  renderCalendar();
 }
 
 function renderMocks() {
@@ -117,7 +152,6 @@ function renderMocks() {
 }
 
 function renderSetup() {
-  $('#hrs').innerHTML = Array.from({ length: 11 }, (_, i) => i + 4).map((h) => `<option value="${h}"${h === S().hours ? ' selected' : ''}>${h} hours</option>`).join('');
   $('#nm').value = S().name || '';
   $('#bk').value = JSON.stringify(S());
 }
@@ -179,10 +213,20 @@ document.addEventListener('click', (ev) => {
   if (!b) return;
   const a = b.dataset.a;
   const t = today();
-  if (a === 'tick' || a === 'untick') {
-    (a === 'tick' ? tick : untick)(S(), b.dataset.id, Number(b.dataset.k), t);
+  if (a === 'ctick' || a === 'cuntick') {
+    if (a === 'ctick') tickTask(S(), b.dataset.id, t);
+    else untickTask(S(), b.dataset.id);
     save();
     refresh();
+    return;
+  }
+  if (a === 'tdel') {
+    const r = b.closest('.edrow');
+    removeTask(S(), r.dataset.d, r.dataset.id);
+    save();
+    renderCalendar();
+    renderHead();
+    renderToday();
     return;
   }
   const row = b.closest('.crow');
@@ -252,11 +296,6 @@ $('#mtbl').addEventListener('input', (ev) => {
   save();
 });
 
-$('#hrs').addEventListener('change', (e) => {
-  S().hours = Number(e.target.value);
-  save();
-  refresh();
-});
 $('#nm').addEventListener('input', (e) => {
   S().name = e.target.value.slice(0, 40);
   save();
@@ -302,7 +341,8 @@ $('#reset').addEventListener('click', () => {
   clearTimeout(armed);
   armed = 0;
   b.textContent = 'Reset all progress';
-  store.replace(Object.assign(freshState(), { hours: S().hours, name: S().name }));
+  // Clears ticks and chapter progress; keeps her name, skips are reset, her edited calendar stays.
+  store.replace(Object.assign(freshState(), { hours: S().hours, name: S().name, ...(S().plan ? { plan: S().plan } : {}) }));
   renderAll();
 });
 
@@ -359,3 +399,53 @@ setInterval(() => {
     refresh();
   }
 }, 60000);
+
+// Editing her calendar
+$('#calEdit').addEventListener('click', () => setCalEditing(!calEditing));
+$('#editToday').addEventListener('click', () => {
+  $$('.tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.v === 'cal')));
+  $$('.view').forEach((v) => (v.hidden = v.id !== 'v-cal'));
+  setCalEditing(true);
+  const el = document.getElementById(`day-${today()}`) || document.getElementById(`day-${START_DAY}`);
+  if (el) el.scrollIntoView({ block: 'center' });
+});
+$('#days').addEventListener('input', (ev) => {
+  const r = ev.target.closest('.edrow');
+  if (!r || !ev.target.dataset.f) return;
+  updateTask(S(), r.dataset.d, r.dataset.id, { [ev.target.dataset.f]: ev.target.value });
+  save();
+  renderHead();
+  renderToday();
+});
+$('#days').addEventListener('change', (ev) => {
+  const r = ev.target.closest('.edrow');
+  if (!r) return;
+  if (ev.target.dataset.f === 'p') {
+    updateTask(S(), r.dataset.d, r.dataset.id, { p: ev.target.value });
+    save();
+    renderHead();
+    renderToday();
+  }
+  if (ev.target.dataset.f === 'label' && !ev.target.value.trim()) {
+    removeTask(S(), r.dataset.d, r.dataset.id); // emptied: remove it
+    save();
+    renderCalendar();
+    renderHead();
+    renderToday();
+  }
+});
+$('#days').addEventListener('submit', (ev) => {
+  const f = ev.target.closest('.edadd');
+  if (!f) return;
+  ev.preventDefault();
+  const d = f.dataset.d;
+  const p = f.p.value;
+  if (!addTask(S(), d, p, f.label.value)) return;
+  save();
+  renderCalendar();
+  renderHead();
+  renderToday();
+  const again = $(`.edadd[data-d="${d}"]`);
+  again.p.value = p; // keep the subject for the next one
+  again.label.focus();
+});

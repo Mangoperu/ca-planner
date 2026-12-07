@@ -8,7 +8,9 @@
 //   ch: [{ id, p, n, w, r: [date|null, date|null, date|null], c: -1|0|1|2, skip?: true }],
 //   log: [{ d: 'YYYY-MM-DD', id, k }],   // k: 0..1 revisions (REVISIONS), 3 = final skim
 //   (r keeps three slots so older saved planners still load; only REVISIONS are used)
-//   mocks: { [rowIndex]: { [paper]: score } }
+//   mocks: { [rowIndex]: { [paper]: score } },
+//   cal: { [calendarTaskId]: 'YYYY-MM-DD' },  // her own calendar ticks (lib/calendar.js)
+//   plan?: { 'YYYY-MM-DD': [{ id, p, label, keys }] }  // her edited calendar
 // }
 import { EXAMS, EVENTS, FOCUS, LAST_DAY, START_DAY, REVISIONS, SYLLABUS, PASS_EACH, PASS_TOTAL } from '../data/syllabus.js';
 import { addDays, daysBetween, fmtDay } from './dates.js';
@@ -30,7 +32,7 @@ export function freshState() {
       ch.push({ id: `c${++id}`, p, n, w, r: [null, null, null], c: -1, ...(skip ? { skip: true } : {}) });
     }
   }
-  return { v: 1, hours: 8, name: '', ch, mocks: {}, log: [], next: id, t: 0 };
+  return { v: 1, hours: 8, name: '', ch, mocks: {}, log: [], cal: {}, next: id, t: 0 };
 }
 
 /** Chapters in her plan (not skipped). */
@@ -59,7 +61,7 @@ export function dayInfo(d) {
   }
   if (FOCUS[d]) {
     const p = FOCUS[d];
-    return { type: 'focus', p, label: `Final revision: Paper ${p} only (${EXAMS[p - 1].name})` };
+    return { type: 'focus', p, label: `Day before Paper ${p} (${EXAMS[p - 1].name})` };
   }
   if (EVENTS[d]) return { type: 'mock', label: EVENTS[d] };
   return { type: 'study', label: 'Revision day' };

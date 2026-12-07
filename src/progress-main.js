@@ -1,11 +1,9 @@
 import './styles/base.css';
 import './styles/progress.css';
 import { EXAMS, MOCK_ROWS, PASS_EACH } from './data/syllabus.js';
-import { today, addDays, daysBetween, fmtDay, fmtHours, parseDay } from './lib/dates.js';
-import {
-  STEP_NAMES, isValidState, stepsDone, budgetFor, hoursOn, todayItems, dayInfo,
-  paceVerdict, paperPercent, streak, mockResult, active, REVISIONS,
-} from './lib/planner.js';
+import { today, addDays, daysBetween, fmtDay, parseDay } from './lib/dates.js';
+import { isValidState, stepsDone, dayInfo, mockResult, active, REVISIONS } from './lib/planner.js';
+import { tasksOn, leftOver, paperProgress, tickedOn, calStreak, calendarVerdict, allTasks } from './lib/calendar.js';
 import { supabase } from './lib/supabase.js';
 import { renderAuthForm } from './lib/auth-ui.js';
 import { $, esc, timeAgo } from './lib/ui.js';
@@ -31,9 +29,10 @@ function resetHeader() {
 
 function renderHeader(S, row) {
   const t = today();
-  const overall = Math.round(EXAMS.reduce((a, e) => a + paperPercent(S, e.p), 0) / EXAMS.length);
+  const all = allTasks(S);
+  const overall = all.length ? Math.round((all.filter((x) => x.done).length / all.length) * 100) : 0;
   $('#bigN').textContent = `${overall}%`;
-  $('#bigSub').textContent = 'of all revisions done';
+  $('#bigSub').textContent = 'of her calendar done';
   const who = S.name || row.owner_email || 'Her';
   $('#title').textContent = `${who}’s revision progress`;
   const next = EXAMS.find((e) => e.date >= t);
@@ -45,8 +44,8 @@ function renderHeader(S, row) {
   $('#lead').textContent = `${nextText} Last update ${timeAgo(row.updated_at)}.`;
   $('#papers').innerHTML = EXAMS.map((e) => {
     const n = daysBetween(t, e.date);
-    const p = paperPercent(S, e.p);
-    return `<div class="pp${n < 0 ? ' past' : ''}"><b>P${e.p}</b><div><span class="nm">${e.name}</span><div class="bar" role="img" aria-label="${p}% revised"><i style="width:${p}%"></i></div></div><div class="d"><b>${p}%</b> revised<br>${fmtDay(e.date)}${n >= 0 ? ` · ${n}d` : ''}</div></div>`;
+    const p = paperProgress(S, e.p).pct;
+    return `<div class="pp${n < 0 ? ' past' : ''}"><b>P${e.p}</b><div><span class="nm">${e.name}</span><div class="bar" role="img" aria-label="${p}% of her calendar done"><i style="width:${p}%"></i></div></div><div class="d"><b>${p}%</b> done<br>${fmtDay(e.date)}${n >= 0 ? ` · ${n}d` : ''}</div></div>`;
   }).join('');
 }
 
@@ -56,37 +55,36 @@ function renderDash() {
   const t = today();
   renderHeader(S, current);
 
-  const v = paceVerdict(S, t);
+  const v = calendarVerdict(S, t);
   const pace = $('#pace');
-  pace.className = `pace${v.level === 'behind' || v.level === 'close' ? ' warn' : ''}`;
+  pace.className = `pace${v.level === 'behind' ? ' warn' : ''}`;
   pace.innerHTML = `<b>${esc(v.title)}</b> ${esc(v.text)}`;
 
-  const budget = budgetFor(S, t);
-  const studied = hoursOn(S, t);
   const inPlan = active(S.ch);
-  const doneSteps = inPlan.reduce((a, c) => a + stepsDone(c), 0);
-  const never = inPlan.filter((c) => !c.r[0] && daysBetween(t, EXAMS[c.p - 1].date) > 0).length;
-  const st = streak(S, t);
+  const items = tasksOn(S, t);
+  const doneToday = items.filter((x) => x.done).length;
+  const all = allTasks(S);
+  const late = leftOver(S, t);
+  const st = calStreak(S, t);
   $('#kpis').innerHTML = [
-    [`${fmtHours(studied)} / ${fmtHours(budget)} h`, 'studied today / planned', budget > 0 && studied === 0],
+    [`${doneToday} / ${items.length}`, 'tasks done today', items.length > 0 && doneToday === 0],
     [`${st} day${st === 1 ? '' : 's'}`, 'study streak', st === 0],
-    [`${doneSteps} / ${inPlan.length * REVISIONS}`, 'revisions done', false],
-    [String(never), 'chapters not revised yet', never > 0 && v.level === 'behind'],
+    [`${all.filter((x) => x.done).length} / ${all.length}`, 'calendar tasks done', false],
+    [String(late.length), 'left from earlier days', late.length > 0],
   ].map(([b, s, bad]) => `<div class="kpi${bad ? ' bad' : ''}"><b>${b}</b><span>${s}</span></div>`).join('');
 
   $('#todayLabel').textContent = `${fmtDay(t)} · ${dayInfo(t).label}`;
-  const items = todayItems(S, t);
   $('#todayList').innerHTML = items.length
-    ? items.map((x) => `<li><div>${esc(x.c.n)}<span class="tm">Paper ${x.c.p} · ${STEP_NAMES[x.k]} · ≈${fmtHours(x.h)} h</span></div><span class="tag${x.done ? '' : ' red'}">${x.done ? '✓ Done' : 'Planned'}</span></li>`).join('')
-    : '<li class="empty">Nothing planned for today.</li>';
+    ? items.map((x) => `<li><div>${esc(x.label)}<span class="tm">${esc(EXAMS[x.p - 1].name)}</span></div><span class="tag${x.done ? '' : ' red'}">${x.done ? '✓ Done' : 'Planned'}</span></li>`).join('')
+    : '<li class="empty">Nothing in her calendar for today.</li>';
 
   const days = Array.from({ length: 14 }, (_, i) => addDays(t, i - 13));
-  const hrs = days.map((d) => hoursOn(S, d));
-  const scale = Math.max(S.hours || 8, ...hrs) || 1;
+  const hrs = days.map((d) => tickedOn(S, d));
+  const scale = Math.max(4, ...hrs);
   $('#hist').innerHTML = days.map((d, i) => {
     const h = hrs[i];
     const label = parseDay(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric' });
-    return `<div class="hrow${h === 0 ? ' zero' : ''}${d === t ? ' today' : ''}"><span class="lbl">${label}</span><div class="track"><i style="width:${(h / scale) * 100}%"></i></div><span class="v">${h ? fmtHours(h) : '0'}</span></div>`;
+    return `<div class="hrow${h === 0 ? ' zero' : ''}${d === t ? ' today' : ''}"><span class="lbl">${label}</span><div class="track"><i style="width:${(h / scale) * 100}%"></i></div><span class="v">${h}</span></div>`;
   }).join('');
 
   const open = (c) => daysBetween(t, EXAMS[c.p - 1].date) > 0;
