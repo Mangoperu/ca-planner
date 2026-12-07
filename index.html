@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#d6336c">
+<meta name="theme-color" content="#e8f8ee">
 <title>CA Foundation Revision Planner</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&family=Fraunces:ital,opsz,wght,SOFT@0,9..144,400..800,0..100;1,9..144,400..800,0..100&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet">
 </head>
 <body>
 <header class="band top"><div class="wrap hd">
   <div class="big" id="cd"><span class="hl" id="cdn">27</span><small id="cdl">days to Paper 1</small></div>
   <div>
-    <h1 class="wide">CA Foundation revision planner</h1>
-    <p class="sub" id="hsub">January 2027 attempt. Tick chapters as you revise them; the plan rebuilds itself.</p>
+    <h1 class="wide">Revision planner</h1>
+    <p class="sub" id="hsub">CA Foundation, January 2027</p>
     <div class="papers" id="papers"></div>
   </div>
 </div></header>
@@ -36,28 +36,26 @@
   </div>
   <div class="pace" id="pace" role="status"></div>
   <ol class="tasks" id="tasks"></ol>
-  <p class="note">The plan picks chapters by exam weight, how weak you feel in them, how close that paper is, and when each chapter is due for its next revision. It adjusts every time you tick something.</p>
   <div class="stats" id="stats"></div>
 </div></section>
 
 <section class="band view" id="v-chapters" hidden><div class="wrap">
   <div class="tools">
-    <div><h2 class="wide">Chapters</h2><p class="sub">R1 and R2 = first and second revision. Mark how confident you feel; weak chapters get pulled forward.</p></div>
+    <div><h2 class="wide">Chapters</h2><p class="sub">Tick R1 and R2 as you revise. Weak chapters come up sooner.</p></div>
     <button class="btn" id="editBtn" aria-pressed="false">Edit chapter list</button>
   </div>
   <div id="chlist"></div>
-  <p class="note">Chapter names and weights are approximate, based on the new-scheme syllabus and past ICAI weightage tables. Use “Edit chapter list” to match your ICAI study material exactly.</p>
 </div></section>
 
 <section class="band view" id="v-cal" hidden><div class="wrap">
   <h2 class="wide">Day by day, 10 December to 9 January</h2>
-  <p class="sub">A forecast that assumes you finish each day's plan. It redraws whenever you tick something or change your hours.</p>
+  <p class="sub">If you finish each day's plan.</p>
   <ol class="days" id="days"></ol>
 </div></section>
 
 <section class="band view" id="v-mocks" hidden><div class="wrap">
   <h2 class="wide">Mock test scores</h2>
-  <p class="sub">To pass: at least 40 in every paper and 200 out of 400 in total. Scores under 40 turn red.</p>
+  <p class="sub">Pass: 40 in every paper and 200 in total.</p>
   <div class="scroll"><table class="tbl" id="mtbl"></table></div>
 </div></section>
 
@@ -70,7 +68,7 @@
       <h3>Sync and sharing</h3>
       <div id="authBox"></div>
       <div id="signedIn" hidden>
-        <p class="sub">Signed in as <b id="meEmail"></b>. Progress syncs to every device you sign in on.</p>
+        <p class="sub">Signed in as <b id="meEmail"></b></p>
         <div class="field" style="margin-top:16px"><label for="shareEmail">Share progress with</label>
           <form class="row2" id="shareForm" style="margin-top:0">
             <input id="shareEmail" type="email" placeholder="their email" autocomplete="off" style="flex:1;width:auto">
@@ -79,28 +77,30 @@
           <p class="msg" id="shareMsg" role="status"></p>
         </div>
         <ul class="viewers" id="viewers"></ul>
-        <p class="note">People on this list can see your progress on the progress page, read-only. They can't change anything.</p>
+        <p class="note">They can see your progress, but not change it.</p>
         <div class="row2"><button class="btn" id="signOut">Sign out</button></div>
       </div>
     </section>
 
     <div class="field"><label for="hrs">Study hours per day</label>
       <select id="hrs"></select>
-      <p class="note">On ICAI mock test days the plan uses about half of this.</p></div>
+</div>
     <div class="field"><label for="nm">Your name (optional)</label><input id="nm" maxlength="40" autocomplete="off"></div>
+    <details class="more"><summary>Backup and reset</summary><div class="set">
     <div class="field"><label for="bk">Backup code</label>
       <textarea id="bk" readonly></textarea>
       <div class="row2"><button class="btn" id="copyBk">Copy backup</button></div>
-      <p class="note">Paste this into a note now and then if you don't sign in.</p></div>
+      <p class="note">Only needed if you don't sign in.</p></div>
     <div class="field"><label for="rs">Restore from a backup</label>
       <textarea id="rs" placeholder="Paste a backup code here"></textarea>
       <div class="row2"><button class="btn" id="doRs">Restore</button><span class="msg" id="rsMsg"></span></div></div>
     <div><button class="btn red" id="reset">Reset all progress</button></div>
+    </div></details>
   </div>
 </div></section>
 </main>
 
-<footer class="band"><div class="wrap">Exam dates: Paper 1 on 3 Jan, Paper 2 on 5 Jan, Paper 3 on 7 Jan, Paper 4 on 9 Jan 2027, all at 2 PM. ICAI mock test days are marked so the plan goes lighter. Check icai.org for any change.</div></footer>
+<footer class="band"><div class="wrap">Papers on 3, 5, 7 and 9 Jan 2027 at 2 PM. Check icai.org for changes.</div></footer>
 
 <script type="module" src="/src/planner-main.js"></script>
 </body>

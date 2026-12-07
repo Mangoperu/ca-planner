@@ -26,7 +26,6 @@ const save = () => {
   $('#bk').value = JSON.stringify(S());
 };
 
-const weightLabel = (w) => (w >= 12 ? ['High weight', 'hi'] : w >= 7 ? ['Medium weight', ''] : ['Lower weight', '']);
 
 function renderHead() {
   const t = today();
@@ -39,7 +38,7 @@ function renderHead() {
     $('#cdn').textContent = 'Done';
     $('#cdl').textContent = 'All four papers written';
   }
-  $('#hsub').textContent = `${S().name ? `For ${S().name}. ` : ''}January 2027 attempt. Tick chapters as you revise them; the plan rebuilds itself.`;
+  $('#hsub').textContent = `${S().name ? `For ${S().name} · ` : ''}CA Foundation, January 2027`;
   $('#papers').innerHTML = EXAMS.map((e) => {
     const n = daysBetween(t, e.date);
     const p = paperPercent(S(), e.p);
@@ -47,7 +46,6 @@ function renderHead() {
   }).join('');
 }
 
-let justTicked = '';
 function renderToday() {
   const t = today();
   const info = dayInfo(t);
@@ -62,12 +60,11 @@ function renderToday() {
   pace.innerHTML = `<b>${esc(v.title)}</b> ${esc(v.text)}`;
   const items = todayItems(S(), t);
   $('#tasks').innerHTML = items.length
-    ? items.map((x) => `<li class="task${x.done ? ' done' : ''}${x.done && justTicked === `${x.c.id}:${x.k}` ? ' just' : ''}">
+    ? items.map((x) => `<li class="task${x.done ? ' done' : ''}">
         <button class="tick" data-a="${x.done ? 'untick' : 'tick'}" data-id="${esc(x.c.id)}" data-k="${x.k}" aria-label="${x.done ? 'Undo' : 'Mark done'}: ${esc(x.c.n)}, ${STEP_NAMES[x.k]}">${x.done ? '✓' : ''}</button>
-        <div><span class="tn">${esc(x.c.n)}</span><span class="tm">Paper ${x.c.p} · ${STEP_NAMES[x.k]}</span>${x.why.length ? `<div class="chips">${x.why.map(([w, hot]) => `<span class="chip${hot ? ' hot' : ''}">${esc(w)}</span>`).join('')}</div>` : ''}</div>
+        <div><span class="tn">${esc(x.c.n)}</span><span class="tm">Paper ${x.c.p} · ${STEP_NAMES[x.k]}</span>${x.why.some(([, hot]) => hot) ? `<div class="chips">${x.why.filter(([, hot]) => hot).map(([w]) => `<span class="chip hot">${esc(w)}</span>`).join('')}</div>` : ''}</div>
         <span class="hrs">≈${fmtHours(x.h)} h</span></li>`).join('')
-    : `<li class="empty">${b > 0 ? 'Nothing due today. Every chapter is done or resting before its next revision. Solve a past paper instead.' : info.type === 'before' ? `${esc(info.label)}. Get your notes and ICAI modules ready.` : 'No revision planned today.'}</li>`;
-  justTicked = ''; // animate the highlighter once, not on every redraw
+    : `<li class="empty">${b > 0 ? 'Nothing due today. Every chapter is done or resting before its next revision. Solve a past paper instead.' : info.type === 'before' ? 'Nothing to do yet. Get your notes and ICAI modules ready.' : 'No revision planned today.'}</li>`;
   const inPlan = active(S().ch);
   const total = inPlan.length * REVISIONS;
   const doneSteps = inPlan.reduce((a, c) => a + stepsDone(c), 0);
@@ -78,13 +75,13 @@ let editing = false;
 function renderChapters() {
   $('#chlist').innerHTML = EXAMS.map((e) => {
     const rows = S().ch.filter((c) => c.p === e.p).map((c) => {
-      const [wt, wc] = weightLabel(c.w);
       const k = stepsDone(c);
+      const meta = [c.w >= 12 ? '<span class="hi">High weight</span>' : '', k ? `Revised ${fmtDay(c.r[k - 1])}` : ''].filter(Boolean).join(' · ');
       if (c.skip) {
-        return `<div class="crow skipped" data-id="${esc(c.id)}"><div class="cn"><b>${esc(c.n)}</b><span class="w">Skipped · not in your plan</span></div>
+        return `<div class="crow skipped" data-id="${esc(c.id)}"><div class="cn"><b>${esc(c.n)}</b><span class="w">Skipped</span></div>
         <div class="ctl"><button class="btn" data-a="skip" aria-label="Add back: ${esc(c.n)}">Add back</button>${editing ? '<button class="del" data-a="del">Remove</button>' : ''}</div></div>`;
       }
-      return `<div class="crow" data-id="${esc(c.id)}"><div class="cn"><b>${esc(c.n)}</b><span class="w ${wc}">${wt}${k ? ` · last revised ${fmtDay(c.r[k - 1])}` : ''}</span></div>
+      return `<div class="crow" data-id="${esc(c.id)}"><div class="cn"><b>${esc(c.n)}</b>${meta ? `<span class="w">${meta}</span>` : ''}</div>
         <div class="ctl"><div class="seg">${[...Array(REVISIONS).keys()].map((i) => `<button class="${c.r[i] ? 'on' : ''}" data-a="r" data-i="${i}" aria-pressed="${!!c.r[i]}" aria-label="Revision ${i + 1} of ${esc(c.n)}">R${i + 1}</button>`).join('')}</div>
         <div class="seg cf">${['Weak', 'OK', 'Strong'].map((l, i) => `<button class="${c.c === i ? 'on' : ''}" data-a="c" data-i="${i}" aria-pressed="${c.c === i}">${l}</button>`).join('')}</div>
         <button class="skipb" data-a="skip" aria-label="Skip: ${esc(c.n)}">Skip</button>
@@ -184,7 +181,6 @@ document.addEventListener('click', (ev) => {
   const t = today();
   if (a === 'tick' || a === 'untick') {
     (a === 'tick' ? tick : untick)(S(), b.dataset.id, Number(b.dataset.k), t);
-    justTicked = a === 'tick' ? `${b.dataset.id}:${b.dataset.k}` : '';
     save();
     refresh();
     return;
