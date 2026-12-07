@@ -4,7 +4,7 @@ Two pages, one static site:
 
 | Page | Who | What |
 |---|---|---|
-| `/` | Her | Daily revision plan, chapter checklist (R1/R2/R3 + confidence), day-by-day forecast, mock scores |
+| `/` | Her | Daily revision plan from 10 Dec, chapter checklist (R1/R2 + confidence, skip), day-by-day forecast, mock scores |
 | `/progress.html` | You | Read-only live view of her progress: % revised per paper, pace, today's plan vs done, last 14 days, weak chapters, mock scores |
 
 Progress is saved in the browser instantly and synced to a free **Supabase** database when she's signed in. She chooses who can see it by adding their email in **Setup → Sync and sharing**. Without Supabase settings the planner still works, saving on the device only.
@@ -64,7 +64,7 @@ These rules are tested in an in-memory Postgres; see the summary at the end of t
 
 ```
 index.html, progress.html     the two pages
-src/data/syllabus.js          exam dates, ICAI mock days, chapters and weights  ← edit dates here
+src/data/syllabus.js          exam dates, start day, revisions, chapters, skips  ← edit dates here
 src/lib/planner.js            the planning brain (pure functions, no DOM)
 src/lib/dates.js              local-date helpers
 src/lib/store.js              localStorage + Supabase sync, sharing
@@ -83,7 +83,7 @@ Each day gets an hour budget (her setting, about half on ICAI mock test days, ze
 
 `(weight + 8 if never revised) × confidence boost (weak 1.6, strong 0.6) × step priority × urgency (1 + 8 / (days to that paper + 2))`
 
-Rules: the second revision comes at least 3 days after the first; the third falls within 10 days of that paper; no single paper takes more than about 55% of a normal day; the day before each paper is that paper only, as a quick skim of everything. The **Day by day** tab and the pace check run the same logic forward to 9 January.
+Rules: nothing is planned before 10 Dec (`START_DAY`); each chapter gets two revisions (`REVISIONS`), the second at least 3 days after the first; skipped chapters are left out; no single paper takes more than about 55% of a normal day; the day before each paper is that paper only, as a quick skim of everything. The **Day by day** tab and the pace check run the same logic forward to 9 January.
 
 ## Extending it
 

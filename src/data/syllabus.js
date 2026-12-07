@@ -1,6 +1,8 @@
 // Exam calendar and syllabus for the CA Foundation January 2027 attempt.
 // Weights are approximate % of the paper's 100 marks, from the new-scheme
 // syllabus and past ICAI weightage tables. She can edit chapters in the app.
+// Chapter titles and order checked against ICAI BoS study material
+// (applicable for May 2026 exams onwards) on 7 Dec 2026.
 
 export const EXAMS = [
   { p: 1, name: 'Accounting', date: '2027-01-03' },
@@ -10,6 +12,12 @@ export const EXAMS = [
 ];
 
 export const LAST_DAY = '2027-01-09';
+
+// Her plan starts on this day; nothing is scheduled before it.
+export const START_DAY = '2026-12-10';
+
+// Revisions per chapter (R1, R2). The day before each paper adds a quick skim.
+export const REVISIONS = 2;
 
 // ICAI mock test days: the plan goes lighter on these.
 export const EVENTS = {
@@ -23,29 +31,31 @@ export const EVENTS = {
 // The day before each paper is for that paper only.
 export const FOCUS = { '2027-01-02': 1, '2027-01-04': 2, '2027-01-06': 3, '2027-01-08': 4 };
 
+// A third entry 'skip' leaves the chapter out of her plan (she can add it back
+// from the Chapters tab). Skipped at her request, 7 Dec 2026.
 export const SYLLABUS = {
   1: [
-    ['Theoretical Framework', 8],
+    ['Theoretical Framework', 8, 'skip'],
     ['Accounting Process (journal, ledger, trial balance, subsidiary books, rectification)', 15],
     ['Bank Reconciliation Statement', 5],
     ['Inventories', 5],
     ['Depreciation and Amortisation', 6],
     ['Bills of Exchange and Promissory Notes', 5],
-    ['Final Accounts of Sole Proprietors', 10],
-    ['Financial Statements of Not-for-Profit Organisations', 8],
+    ['Preparation of Final Accounts of Sole Proprietors', 10],
+    ['Financial Statements of Not-for-Profit Organisations', 8, 'skip'],
     ['Accounts from Incomplete Records', 6],
     ['Partnership and LLP Accounts', 15],
     ['Company Accounts', 17],
   ],
   2: [
-    ['Indian Regulatory Framework', 3],
+    ['Indian Regulatory Framework', 3, 'skip'],
     ['Contract Act: Nature of Contracts', 6],
     ['Contract Act: Consideration', 4],
-    ['Contract Act: Other Essential Elements', 6],
+    ['Contract Act: Other Essential Elements of a Contract', 6],
     ['Contract Act: Performance of Contract', 5],
-    ['Contract Act: Breach of Contract', 4],
+    ['Contract Act: Breach of Contract and its Remedies', 4],
     ['Contract Act: Contingent and Quasi Contracts', 4],
-    ['Contract Act: Indemnity and Guarantee', 5],
+    ['Contract Act: Contract of Indemnity and Guarantee', 5],
     ['Contract Act: Bailment and Pledge', 5],
     ['Contract Act: Agency', 5],
     ['Sale of Goods Act, 1930', 15],
@@ -56,31 +66,31 @@ export const SYLLABUS = {
   ],
   3: [
     ['Ratio and Proportion, Indices, Logarithms', 6],
-    ['Equations and Matrices', 6],
+    ['Equations', 6],
     ['Linear Inequalities', 3],
-    ['Mathematics of Finance (Time Value of Money)', 8],
-    ['Permutations and Combinations', 5],
-    ['Sequence and Series', 5],
-    ['Sets, Relations, Functions, Limits and Continuity', 4],
-    ['Differential and Integral Calculus', 3],
+    ['Mathematics of Finance', 8],
+    ['Basic Concepts of Permutations and Combinations', 5],
+    ['Sequence and Series (Arithmetic and Geometric Progressions)', 5],
+    ['Sets, Relations and Functions, Basics of Limits and Continuity', 4],
+    ['Basic Applications of Differential and Integral Calculus', 3, 'skip'],
     ['LR: Number Series, Coding-Decoding, Odd Man Out', 6],
-    ['LR: Direction Tests', 4],
+    ['LR: Direction Sense Test', 4],
     ['LR: Seating Arrangements', 5],
     ['LR: Blood Relations', 5],
     ['Statistical Description of Data', 5],
-    ['Central Tendency and Dispersion', 10],
+    ['Measures of Central Tendency and Dispersion', 10],
     ['Probability', 6],
     ['Theoretical Distributions', 6],
     ['Correlation and Regression', 7],
     ['Index Numbers', 6],
   ],
   4: [
-    ['Nature and Scope of Business Economics', 5],
+    ['Nature and Scope of Business Economics', 5, 'skip'],
     ['Theory of Demand and Supply', 13],
     ['Theory of Production and Cost', 11],
     ['Price Determination in Different Markets', 11],
-    ['Determination of National Income', 15],
     ['Business Cycles', 5],
+    ['Determination of National Income', 15],
     ['Public Finance', 10],
     ['Money Market', 10],
     ['International Trade', 10],

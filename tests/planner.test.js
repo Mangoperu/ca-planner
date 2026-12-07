@@ -5,7 +5,7 @@ import {
 } from '../src/lib/planner.js';
 import { daysBetween } from '../src/lib/dates.js';
 
-const START = '2026-12-07';
+const START = '2026-12-10';
 
 describe('calendar', () => {
   it('knows exam, focus and mock days', () => {
@@ -14,11 +14,13 @@ describe('calendar', () => {
     expect(dayInfo('2026-12-14').type).toBe('mock');
     expect(dayInfo('2026-12-10').type).toBe('study');
     expect(dayInfo('2027-01-10').type).toBe('over');
+    expect(dayInfo('2026-12-09').type).toBe('before');
   });
   it('gives no hours on exam days and fewer on mock days', () => {
     const S = freshState();
     expect(budgetFor(S, '2027-01-05')).toBe(0);
     expect(budgetFor(S, '2026-12-14')).toBeLessThan(S.hours);
+    expect(budgetFor(S, '2026-12-08')).toBe(0); // before the plan starts
   });
 });
 
@@ -40,7 +42,7 @@ describe('daily plan', () => {
     const S = freshState();
     const c = S.ch[0];
     c.r[0] = START;
-    const tomorrow = planDay(S.ch, '2026-12-08', 40).find((x) => x.c.id === c.id);
+    const tomorrow = planDay(S.ch, '2026-12-11', 40).find((x) => x.c.id === c.id);
     expect(tomorrow).toBeUndefined();
   });
   it('shows ticked items and shrinks the remaining plan', () => {
@@ -67,18 +69,20 @@ describe('daily plan', () => {
 });
 
 describe('forecast', () => {
-  it('gets every chapter three revisions at 8 hours a day from 7 Dec', () => {
+  it('gets every chapter two revisions at 8 hours a day from 10 Dec', () => {
     const S = freshState();
     const sim = simulate(S, START);
     expect(sim.neverRevised).toBe(0);
     expect(sim.left).toBe(0);
     expect(daysBetween(sim.firstPassDone, '2027-01-03')).toBeGreaterThan(7);
   });
-  it('puts third revisions within 10 days of each paper', () => {
+  it('plans only two revisions, and nothing before 10 Dec', () => {
     const S = freshState();
-    const { days } = simulate(S, START);
-    const exam = { 1: '2027-01-03', 2: '2027-01-05', 3: '2027-01-07', 4: '2027-01-09' };
-    for (const day of days) for (const x of day.plan) if (x.k === 2) expect(daysBetween(day.d, exam[x.p])).toBeLessThanOrEqual(10);
+    const { days } = simulate(S, '2026-12-07');
+    for (const day of days) {
+      for (const x of day.plan) expect(x.k === 0 || x.k === 1 || x.k === 3).toBe(true);
+      if (day.d < START) expect(day.plan).toHaveLength(0);
+    }
   });
   it('warns when hours are too low', () => {
     const S = freshState();
@@ -100,6 +104,25 @@ describe('scores and streaks', () => {
     for (const c of S.ch.filter((c) => c.p === 4)) c.r = ['2026-12-01', '2026-12-04', '2026-12-06'];
     expect(paperPercent(S, 4)).toBe(100);
     S.log.push({ d: '2026-12-06', id: 'c1', k: 0 }, { d: '2026-12-07', id: 'c2', k: 0 });
-    expect(streak(S, START)).toBe(2);
+    expect(streak(S, '2026-12-07')).toBe(2);
+  });
+});
+
+describe('skipped chapters', () => {
+  it('starts with her five skipped chapters and never plans them', () => {
+    const S = freshState();
+    const skipped = S.ch.filter((c) => c.skip).map((c) => c.n);
+    expect(skipped).toHaveLength(5);
+    expect(skipped).toContain('Financial Statements of Not-for-Profit Organisations');
+    const sim = simulate(S, START);
+    const planned = new Set(sim.days.flatMap((d) => d.plan.map((x) => x.n)));
+    for (const n of skipped) expect(planned.has(n)).toBe(false);
+  });
+  it('leaves skipped chapters out of the percentage, and adding back puts them in', () => {
+    const S = freshState();
+    for (const c of S.ch) if (c.p === 4 && !c.skip) c.r = [START, START, START];
+    expect(paperPercent(S, 4)).toBe(100);
+    delete S.ch.find((c) => c.p === 4 && c.skip).skip;
+    expect(paperPercent(S, 4)).toBeLessThan(100);
   });
 });

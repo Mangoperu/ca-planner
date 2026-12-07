@@ -4,7 +4,7 @@ import { EXAMS, MOCK_ROWS, PASS_EACH } from './data/syllabus.js';
 import { today, daysBetween, fmtDay, fmtHours, parseDay } from './lib/dates.js';
 import {
   STEP_NAMES, freshState, stepsDone, budgetFor, dayInfo, hoursOn, todayItems,
-  simulate, paceVerdict, paperPercent, streak, mockResult, tick, untick,
+  simulate, paceVerdict, paperPercent, streak, mockResult, tick, untick, active, REVISIONS,
 } from './lib/planner.js';
 import { createStore } from './lib/store.js';
 import { renderAuthForm } from './lib/auth-ui.js';
@@ -31,13 +31,12 @@ const weightLabel = (w) => (w >= 12 ? ['High weight', 'hi'] : w >= 7 ? ['Medium 
 function renderHead() {
   const t = today();
   const next = EXAMS.find((e) => e.date >= t);
-  const cd = $('#cd');
   if (next) {
     const n = daysBetween(t, next.date);
-    cd.firstChild.nodeValue = n === 0 ? 'Today' : String(n);
+    $('#cdn').textContent = n === 0 ? 'Today' : String(n);
     $('#cdl').textContent = n === 0 ? `Paper ${next.p} is today. You’ve got this.` : `${n === 1 ? 'day' : 'days'} to Paper ${next.p}, ${next.name}`;
   } else {
-    cd.firstChild.nodeValue = 'Done';
+    $('#cdn').textContent = 'Done';
     $('#cdl').textContent = 'All four papers written';
   }
   $('#hsub').textContent = `${S().name ? `For ${S().name}. ` : ''}January 2027 attempt. Tick chapters as you revise them; the plan rebuilds itself.`;
@@ -48,6 +47,7 @@ function renderHead() {
   }).join('');
 }
 
+let justTicked = '';
 function renderToday() {
   const t = today();
   const info = dayInfo(t);
@@ -62,14 +62,16 @@ function renderToday() {
   pace.innerHTML = `<b>${esc(v.title)}</b> ${esc(v.text)}`;
   const items = todayItems(S(), t);
   $('#tasks').innerHTML = items.length
-    ? items.map((x) => `<li class="task${x.done ? ' done' : ''}">
+    ? items.map((x) => `<li class="task${x.done ? ' done' : ''}${x.done && justTicked === `${x.c.id}:${x.k}` ? ' just' : ''}">
         <button class="tick" data-a="${x.done ? 'untick' : 'tick'}" data-id="${esc(x.c.id)}" data-k="${x.k}" aria-label="${x.done ? 'Undo' : 'Mark done'}: ${esc(x.c.n)}, ${STEP_NAMES[x.k]}">${x.done ? '✓' : ''}</button>
         <div><span class="tn">${esc(x.c.n)}</span><span class="tm">Paper ${x.c.p} · ${STEP_NAMES[x.k]}</span>${x.why.length ? `<div class="chips">${x.why.map(([w, hot]) => `<span class="chip${hot ? ' hot' : ''}">${esc(w)}</span>`).join('')}</div>` : ''}</div>
         <span class="hrs">≈${fmtHours(x.h)} h</span></li>`).join('')
-    : `<li class="empty">${b > 0 ? 'Nothing due today. Every chapter is done or resting before its next revision. Solve a past paper instead.' : 'No revision planned today.'}</li>`;
-  const total = S().ch.length * 3;
-  const doneSteps = S().ch.reduce((a, c) => a + stepsDone(c), 0);
-  $('#stats').innerHTML = `<span><b>${doneSteps}</b>of ${total} revisions done</span><span><b>${S().ch.filter((c) => c.r[0]).length}</b>of ${S().ch.length} chapters revised once</span><span><b>${streak(S(), t)}</b>day streak</span>`;
+    : `<li class="empty">${b > 0 ? 'Nothing due today. Every chapter is done or resting before its next revision. Solve a past paper instead.' : info.type === 'before' ? `${esc(info.label)}. Get your notes and ICAI modules ready.` : 'No revision planned today.'}</li>`;
+  justTicked = ''; // animate the highlighter once, not on every redraw
+  const inPlan = active(S().ch);
+  const total = inPlan.length * REVISIONS;
+  const doneSteps = inPlan.reduce((a, c) => a + stepsDone(c), 0);
+  $('#stats').innerHTML = `<span><b>${doneSteps}</b>of ${total} revisions done</span><span><b>${inPlan.filter((c) => c.r[0]).length}</b>of ${inPlan.length} chapters revised once</span><span><b>${streak(S(), t)}</b>day streak</span>`;
 }
 
 let editing = false;
@@ -78,9 +80,14 @@ function renderChapters() {
     const rows = S().ch.filter((c) => c.p === e.p).map((c) => {
       const [wt, wc] = weightLabel(c.w);
       const k = stepsDone(c);
+      if (c.skip) {
+        return `<div class="crow skipped" data-id="${esc(c.id)}"><div class="cn"><b>${esc(c.n)}</b><span class="w">Skipped · not in your plan</span></div>
+        <div class="ctl"><button class="btn" data-a="skip" aria-label="Add back: ${esc(c.n)}">Add back</button>${editing ? '<button class="del" data-a="del">Remove</button>' : ''}</div></div>`;
+      }
       return `<div class="crow" data-id="${esc(c.id)}"><div class="cn"><b>${esc(c.n)}</b><span class="w ${wc}">${wt}${k ? ` · last revised ${fmtDay(c.r[k - 1])}` : ''}</span></div>
-        <div class="ctl"><div class="seg">${[0, 1, 2].map((i) => `<button class="${c.r[i] ? 'on' : ''}" data-a="r" data-i="${i}" aria-pressed="${!!c.r[i]}" aria-label="Revision ${i + 1} of ${esc(c.n)}">R${i + 1}</button>`).join('')}</div>
+        <div class="ctl"><div class="seg">${[...Array(REVISIONS).keys()].map((i) => `<button class="${c.r[i] ? 'on' : ''}" data-a="r" data-i="${i}" aria-pressed="${!!c.r[i]}" aria-label="Revision ${i + 1} of ${esc(c.n)}">R${i + 1}</button>`).join('')}</div>
         <div class="seg cf">${['Weak', 'OK', 'Strong'].map((l, i) => `<button class="${c.c === i ? 'on' : ''}" data-a="c" data-i="${i}" aria-pressed="${c.c === i}">${l}</button>`).join('')}</div>
+        <button class="skipb" data-a="skip" aria-label="Skip: ${esc(c.n)}">Skip</button>
         ${editing ? '<button class="del" data-a="del">Remove</button>' : ''}</div></div>`;
     }).join('');
     const add = editing ? `<form class="add" data-p="${e.p}"><input name="n" placeholder="Add a chapter to Paper ${e.p}" maxlength="90" aria-label="New chapter for Paper ${e.p}"><button class="btn">Add</button></form>` : '';
@@ -90,7 +97,7 @@ function renderChapters() {
 
 function renderCalendar() {
   const t = today();
-  const { days } = simulate(S(), t);
+  const days = simulate(S(), t).days.filter((x) => x.info.type !== 'before');
   $('#days').innerHTML = days.map((x) => {
     const h = x.plan.reduce((a, p) => a + p.h, 0);
     const d = parseDay(x.d);
@@ -177,6 +184,7 @@ document.addEventListener('click', (ev) => {
   const t = today();
   if (a === 'tick' || a === 'untick') {
     (a === 'tick' ? tick : untick)(S(), b.dataset.id, Number(b.dataset.k), t);
+    justTicked = a === 'tick' ? `${b.dataset.id}:${b.dataset.k}` : '';
     save();
     refresh();
     return;
@@ -198,6 +206,10 @@ document.addEventListener('click', (ev) => {
     }
   }
   if (a === 'c') c.c = c.c === i ? -1 : i;
+  if (a === 'skip') {
+    if (c.skip) delete c.skip;
+    else c.skip = true;
+  }
   if (a === 'del') {
     S().ch = S().ch.filter((x) => x !== c);
     S().log = S().log.filter((l) => l.id !== c.id);

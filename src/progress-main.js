@@ -4,7 +4,7 @@ import { EXAMS, MOCK_ROWS, PASS_EACH } from './data/syllabus.js';
 import { today, addDays, daysBetween, fmtDay, fmtHours, parseDay } from './lib/dates.js';
 import {
   STEP_NAMES, isValidState, stepsDone, budgetFor, hoursOn, todayItems, dayInfo,
-  paceVerdict, paperPercent, streak, mockResult,
+  paceVerdict, paperPercent, streak, mockResult, active, REVISIONS,
 } from './lib/planner.js';
 import { supabase } from './lib/supabase.js';
 import { renderAuthForm } from './lib/auth-ui.js';
@@ -22,7 +22,7 @@ function show(id) {
 }
 
 function resetHeader() {
-  $('#bigPct').firstChild.nodeValue = '–';
+  $('#bigN').textContent = '–';
   $('#bigSub').textContent = 'revised so far';
   $('#title').textContent = 'Revision progress';
   $('#lead').textContent = 'Read-only view of a planner that has been shared with you.';
@@ -32,7 +32,7 @@ function resetHeader() {
 function renderHeader(S, row) {
   const t = today();
   const overall = Math.round(EXAMS.reduce((a, e) => a + paperPercent(S, e.p), 0) / EXAMS.length);
-  $('#bigPct').firstChild.nodeValue = `${overall}%`;
+  $('#bigN').textContent = `${overall}%`;
   $('#bigSub').textContent = 'of all revisions done';
   const who = S.name || row.owner_email || 'Her';
   $('#title').textContent = `${who}’s revision progress`;
@@ -63,13 +63,14 @@ function renderDash() {
 
   const budget = budgetFor(S, t);
   const studied = hoursOn(S, t);
-  const doneSteps = S.ch.reduce((a, c) => a + stepsDone(c), 0);
-  const never = S.ch.filter((c) => !c.r[0] && daysBetween(t, EXAMS[c.p - 1].date) > 0).length;
+  const inPlan = active(S.ch);
+  const doneSteps = inPlan.reduce((a, c) => a + stepsDone(c), 0);
+  const never = inPlan.filter((c) => !c.r[0] && daysBetween(t, EXAMS[c.p - 1].date) > 0).length;
   const st = streak(S, t);
   $('#kpis').innerHTML = [
     [`${fmtHours(studied)} / ${fmtHours(budget)} h`, 'studied today / planned', budget > 0 && studied === 0],
     [`${st} day${st === 1 ? '' : 's'}`, 'study streak', st === 0],
-    [`${doneSteps} / ${S.ch.length * 3}`, 'revisions done', false],
+    [`${doneSteps} / ${inPlan.length * REVISIONS}`, 'revisions done', false],
     [String(never), 'chapters not revised yet', never > 0 && v.level === 'behind'],
   ].map(([b, s, bad]) => `<div class="kpi${bad ? ' bad' : ''}"><b>${b}</b><span>${s}</span></div>`).join('');
 
@@ -89,14 +90,14 @@ function renderDash() {
   }).join('');
 
   const open = (c) => daysBetween(t, EXAMS[c.p - 1].date) > 0;
-  const weak = S.ch.filter((c) => c.c === 0 && open(c));
-  const untouched = S.ch.filter((c) => c.w >= 10 && !c.r[0] && c.c !== 0 && open(c));
+  const weak = inPlan.filter((c) => c.c === 0 && open(c));
+  const untouched = inPlan.filter((c) => c.w >= 10 && !c.r[0] && c.c !== 0 && open(c));
   const rows = [
     ...weak.map((c) => ({ c, tag: 'Marked weak', red: true })),
     ...untouched.map((c) => ({ c, tag: 'Not revised yet', red: false })),
   ].sort((a, b) => a.c.p - b.c.p).slice(0, 14);
   $('#attn').innerHTML = rows.length
-    ? rows.map(({ c, tag, red }) => `<li><div>${esc(c.n)}<span class="tm">Paper ${c.p} · ${stepsDone(c)} of 3 revisions${c.r[0] ? ` · last ${fmtDay(c.r[stepsDone(c) - 1])}` : ''}</span></div><span class="tag${red ? ' red' : ''}">${tag}</span></li>`).join('')
+    ? rows.map(({ c, tag, red }) => `<li><div>${esc(c.n)}<span class="tm">Paper ${c.p} · ${stepsDone(c)} of ${REVISIONS} revisions${c.r[0] ? ` · last ${fmtDay(c.r[stepsDone(c) - 1])}` : ''}</span></div><span class="tag${red ? ' red' : ''}">${tag}</span></li>`).join('')
     : '<li class="empty">Nothing flagged. No weak chapters marked, and every high-weight chapter has had at least one revision.</li>';
 
   $('#mtbl').innerHTML = `<thead><tr><th>Mock</th><th>P1</th><th>P2</th><th>P3</th><th>P4</th><th>Total</th><th>Result</th></tr></thead><tbody>${MOCK_ROWS.map((r, i) => {

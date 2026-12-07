@@ -5,14 +5,17 @@
 // State shape (v1):
 // {
 //   v: 1, hours: 8, name: '', t: <ms of last change>,
-//   ch: [{ id, p, n, w, r: [date|null, date|null, date|null], c: -1|0|1|2 }],
-//   log: [{ d: 'YYYY-MM-DD', id, k }],   // k: 0..2 revisions, 3 = final skim
+//   ch: [{ id, p, n, w, r: [date|null, date|null, date|null], c: -1|0|1|2, skip?: true }],
+//   log: [{ d: 'YYYY-MM-DD', id, k }],   // k: 0..1 revisions (REVISIONS), 3 = final skim
+//   (r keeps three slots so older saved planners still load; only REVISIONS are used)
 //   mocks: { [rowIndex]: { [paper]: score } }
 // }
-import { EXAMS, EVENTS, FOCUS, LAST_DAY, SYLLABUS, PASS_EACH, PASS_TOTAL } from '../data/syllabus.js';
+import { EXAMS, EVENTS, FOCUS, LAST_DAY, START_DAY, REVISIONS, SYLLABUS, PASS_EACH, PASS_TOTAL } from '../data/syllabus.js';
 import { addDays, daysBetween, fmtDay } from './dates.js';
 
+export { REVISIONS };
 export const STEP_NAMES = ['First revision', 'Second revision', 'Third revision', 'Final skim'];
+const SKIM = 3;
 
 const PAPER_EFFORT = { 1: 1.25, 2: 1, 3: 1.15, 4: 1 }; // practical papers take longer
 const STEP_EFFORT = [1, 0.55, 0.3, 0.2]; // later passes are faster
@@ -23,17 +26,22 @@ export function freshState() {
   let id = 0;
   const ch = [];
   for (const p of [1, 2, 3, 4]) {
-    for (const [n, w] of SYLLABUS[p]) ch.push({ id: `c${++id}`, p, n, w, r: [null, null, null], c: -1 });
+    for (const [n, w, skip] of SYLLABUS[p]) {
+      ch.push({ id: `c${++id}`, p, n, w, r: [null, null, null], c: -1, ...(skip ? { skip: true } : {}) });
+    }
   }
   return { v: 1, hours: 8, name: '', ch, mocks: {}, log: [], next: id, t: 0 };
 }
 
+/** Chapters in her plan (not skipped). */
+export const active = (chapters) => chapters.filter((c) => !c.skip);
+
 export const isValidState = (o) => !!o && Array.isArray(o.ch) && Array.isArray(o.log);
 
-/** How many revisions are done (0-3). */
+/** How many revisions are done (0..REVISIONS). */
 export const stepsDone = (c) => {
   let k = 0;
-  while (k < 3 && c.r[k]) k++;
+  while (k < REVISIONS && c.r[k]) k++;
   return k;
 };
 
@@ -45,6 +53,10 @@ export function dayInfo(d) {
   const e = EXAMS.find((x) => x.date === d);
   if (e) return { type: 'exam', p: e.p, label: `Exam day: Paper ${e.p}, ${e.name} (2 PM)` };
   if (d > LAST_DAY) return { type: 'over', label: 'All papers done' };
+  if (d < START_DAY) {
+    const label = `Your plan starts on ${fmtDay(START_DAY)}`;
+    return { type: 'before', label: EVENTS[d] ? `${label}. Today: ${EVENTS[d]}` : label };
+  }
   if (FOCUS[d]) {
     const p = FOCUS[d];
     return { type: 'focus', p, label: `Final revision: Paper ${p} only (${EXAMS[p - 1].name})` };
@@ -55,7 +67,7 @@ export function dayInfo(d) {
 
 export function budgetFor(S, d) {
   const i = dayInfo(d);
-  if (i.type === 'exam' || i.type === 'over') return 0;
+  if (i.type === 'exam' || i.type === 'over' || i.type === 'before') return 0;
   if (i.type === 'mock') return Math.max(2, Math.round(S.hours * 0.9) / 2);
   return S.hours;
 }
@@ -67,7 +79,7 @@ function reasons(c, k, daysLeft, info) {
   if (info.type === 'focus') r.push([`Paper ${c.p} tomorrow`, true]);
   else if (daysLeft <= 6) r.push([`Paper in ${daysLeft} days`, true]);
   if (k === 0) r.push(['Not revised yet', false]);
-  else if (k === 3) r.push(['Quick skim of notes', false]);
+  else if (k === SKIM) r.push(['Quick skim of notes', false]);
   else r.push([`Due for R${k + 1}`, false]);
   return r;
 }
@@ -77,17 +89,17 @@ export function candidates(chapters, d, skip = new Set()) {
   const info = dayInfo(d);
   const out = [];
   for (const c of chapters) {
-    if (skip.has(c.id)) continue; // one step per chapter per day
-    const k = stepsDone(c);
+    if (c.skip || skip.has(c.id)) continue; // skipped chapters, and one step per chapter per day
+    let k = stepsDone(c);
     const daysLeft = daysBetween(d, EXAMS[c.p - 1].date);
     if (daysLeft <= 0) continue; // that paper is over
     if (info.type === 'focus' && c.p !== info.p) continue;
-    if (k >= 3 && info.type !== 'focus') continue;
-    let due = true;
-    if (info.type !== 'focus') {
-      if (k === 1) due = daysBetween(c.r[0], d) >= 3; // space R2 out from R1
-      if (k === 2) due = daysLeft <= 10 && daysBetween(c.r[1], d) >= 2; // R3 close to the exam
+    if (k >= REVISIONS) {
+      if (info.type !== 'focus') continue;
+      k = SKIM; // all revisions done: the day before the paper is a quick skim
     }
+    let due = true;
+    if (info.type !== 'focus' && k === 1) due = daysBetween(c.r[0], d) >= 3; // space R2 out from R1
     if (!due) continue;
     const score =
       (c.w + (k === 0 ? 8 : 0)) * CONFIDENCE_BOOST[c.c] * STEP_PRIORITY[k] * (1 + 8 / (daysLeft + 2));
@@ -151,17 +163,18 @@ export function todayItems(S, t) {
 export function simulate(S, t) {
   const chapters = S.ch.map((c) => ({ ...c, r: c.r.slice() }));
   const days = [];
-  let firstPassDone = chapters.every((c) => c.r[0]) ? t : null;
+  const inPlan = active(chapters);
+  let firstPassDone = inPlan.every((c) => c.r[0]) ? t : null;
   for (let d = t; d <= LAST_DAY; d = addDays(d, 1)) {
     let b = budgetFor(S, d);
     if (d === t) b = Math.max(0, b - hoursOn(S, t));
     const plan = planDay(chapters, d, b, d === t ? doneIds(S, t) : undefined);
-    for (const x of plan) if (x.k < 3) x.c.r[x.k] = d;
-    if (!firstPassDone && chapters.every((c) => c.r[0])) firstPassDone = d;
+    for (const x of plan) if (x.k < SKIM) x.c.r[x.k] = d;
+    if (!firstPassDone && inPlan.every((c) => c.r[0])) firstPassDone = d;
     days.push({ d, info: dayInfo(d), plan: plan.map((x) => ({ n: x.c.n, p: x.c.p, k: x.k, h: x.h })) });
   }
-  const left = chapters.reduce((a, c) => a + (3 - stepsDone(c)), 0);
-  const neverRevised = chapters.filter((c) => !c.r[0]).length;
+  const left = inPlan.reduce((a, c) => a + (REVISIONS - stepsDone(c)), 0);
+  const neverRevised = inPlan.filter((c) => !c.r[0]).length;
   return { days, left, neverRevised, firstPassDone };
 }
 
@@ -183,22 +196,22 @@ export function paceVerdict(S, t) {
     return {
       level: 'close',
       title: `Close. First revision of everything done by ${fmtDay(sim.firstPassDone)}.`,
-      text: `${sim.left} later revision${sim.left > 1 ? 's' : ''} won’t fit at ${S.hours} h a day, so some lower-weight chapters get two rounds instead of three.`,
+      text: `${sim.left} second revision${sim.left > 1 ? 's' : ''} won’t fit at ${S.hours} h a day, so some lower-weight chapters get one round instead of two.`,
       sim,
     };
   return {
     level: 'ok',
-    title: 'On track. Every chapter gets three revisions before its paper.',
+    title: 'On track. Every chapter gets two revisions before its paper.',
     text: `First revision of everything done by ${fmtDay(sim.firstPassDone)}.`,
     sim,
   };
 }
 
-/** Weighted % of the three revisions done for one paper. */
+/** Weighted % of the revisions done for one paper. */
 export function paperPercent(S, p) {
-  const cs = S.ch.filter((c) => c.p === p);
+  const cs = active(S.ch).filter((c) => c.p === p);
   const total = cs.reduce((a, c) => a + c.w, 0) || 1;
-  return Math.round((cs.reduce((a, c) => a + (c.w * stepsDone(c)) / 3, 0) / total) * 100);
+  return Math.round((cs.reduce((a, c) => a + (c.w * stepsDone(c)) / REVISIONS, 0) / total) * 100);
 }
 
 export function streak(S, t) {
@@ -227,7 +240,7 @@ export function mockResult(S, row) {
 export function tick(S, id, k, t) {
   const c = S.ch.find((x) => x.id === id);
   if (!c) return;
-  if (k < 3) for (let i = 0; i <= k; i++) if (!c.r[i]) c.r[i] = t;
+  if (k < SKIM) for (let i = 0; i <= k; i++) if (!c.r[i]) c.r[i] = t;
   S.log.push({ d: t, id, k });
 }
 
@@ -235,5 +248,5 @@ export function untick(S, id, k, t) {
   const c = S.ch.find((x) => x.id === id);
   if (!c) return;
   S.log = S.log.filter((l) => !(l.d === t && l.id === id && l.k === k));
-  if (k < 3 && c.r[k] === t) for (let i = k; i < 3; i++) c.r[i] = null;
+  if (k < SKIM && c.r[k] === t) for (let i = k; i < 3; i++) c.r[i] = null;
 }
